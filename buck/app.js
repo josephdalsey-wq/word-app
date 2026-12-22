@@ -48,7 +48,7 @@ const hit = k => ({ ...HITS[k], ...((S.gun ? GUN : S.head === 'mechanical' ? MEC
 // ------------------------------------------------------------------ scene
 const canvas = $('view');
 THREE.ColorManagement.legacyMode = false;                                 // hex colours are what you see on screen
-const R = new THREE.WebGLRenderer({ canvas, antialias: true });
+let R; try { R = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { $('loadtext').textContent = 'This browser has 3D graphics turned off. Try another browser or device.'; $('bar').parentNode.hidden = true; throw e; }
 R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
 const scene = new THREE.Scene(), MIST = 0xcfc6b5; scene.background = new THREE.Color(MIST); scene.fog = new THREE.Fog(MIST, 1400, 7200);
