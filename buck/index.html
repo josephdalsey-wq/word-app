@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whitetail shot trainer</title>
+<meta name="claude:search" content="A 3D whitetail buck for bowhunters. Turn him to any angle, sit in a ground blind or tree stand, see through the hide to the heart, lungs, liver, guts and bones, and test arrows or bullets with an archery or firearm switch and fixed or mechanical broadheads. Two games: aim with the organs hidden and find out what you hit, or look at a shot and call the hit and whether it was fatal. Dark bark-brown panels beside a misty woods scene. Also a deer anatomy viewer, shot placement simulator or bowhunting quiz.">
+<meta name="description" content="Turn a 3D whitetail, see the vitals from any stand, then test your aim.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Whitetail shot trainer">
+<meta property="og:description" content="Turn a 3D whitetail, see the vitals from any stand, then test your aim.">
+<meta property="og:url" content="https://josephdalsey-wq.github.io/word-app/buck/">
+<meta property="og:image" content="https://josephdalsey-wq.github.io/word-app/buck/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Bark-brown housing, bone text, blaze orange for the one thing to act on. One palette in both themes. */
+:root{color-scheme:dark;--bg:#2a231e;--lift:#3b322b;--line:#54483e;--ink:#f3ece1;--dim:#c3b6a5;--hot:#ff6b1a;--hotink:#241000;--good:#a5d36b;--warn:#f4c552;--bad:#ff7a5c;--head:"Barlow Semi Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;display:grid;grid-template:minmax(0,54%) minmax(0,1fr)/minmax(0,1fr)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.1;font-weight:600}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--lift);border-radius:8px;padding:8px 14px;font-weight:500}
+button:hover{border-color:var(--dim)}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--hot);border-color:var(--hot);color:var(--hotink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media(min-width:860px){body{grid-template:minmax(0,1fr)/minmax(0,1fr) 372px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;overflow:hidden;background:#c8c1b2;user-select:none;-webkit-user-select:none}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}
+#view.aim{cursor:crosshair}
+#top{position:absolute;left:0;right:0;top:0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 14px;pointer-events:none}
+#top>*{pointer-events:auto}
+#top h1{font-size:clamp(20px,2.4vw,27px);background:var(--bg);border-radius:10px;padding:12px 16px 13px;pointer-events:none}
+#tabs{display:flex;background:var(--bg);border-radius:10px;padding:4px;gap:2px}
+#tabs button{border:0;background:none;border-radius:7px;padding:6px 14px}
+#tabs button[aria-selected=true]{background:var(--ink)}
+#where{position:absolute;left:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100% - 28px)}
+#where p{background:var(--bg);border-radius:8px;padding:10px 14px;font-weight:500;line-height:1.3}
+#where button{background:var(--bg)}#where button[aria-pressed=true]{background:var(--ink)}
+#tags,#wires{position:absolute;inset:0;pointer-events:none}
+#wires{width:100%;height:100%}#wires line{stroke:#2a231e;stroke-width:1.25}#wires circle{fill:#2a231e}
+#tags span{position:absolute;transform:translate(-50%,-50%);background:var(--bg);color:var(--ink);font:600 14px/1 var(--head);padding:6px 9px;border-radius:5px;white-space:nowrap}
+.mark{position:absolute;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%)}
+#best{width:30px;height:30px;border:3px solid #fff;box-shadow:0 0 0 1.5px #2a231e,inset 0 0 0 1.5px #2a231e}
+#best::after{content:"";position:absolute;inset:8.5px;background:#fff;border-radius:50%;box-shadow:0 0 0 1.5px #2a231e}
+#pin{transform:translate(-50%,-50%) scale(var(--s,1));width:11px;height:11px;background:#7dff4a;box-shadow:0 0 0 1.5px #17300c,0 0 9px 2px #7dff4a}
+#pin::after{content:"";position:absolute;left:50%;top:12px;width:2px;height:46px;margin-left:-1px;background:#1b1713}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#2a231e;background:#c8c1b2;gap:10px;font-weight:500}
+#load i{display:block;width:220px;height:6px;background:#a99f8e;border-radius:3px;overflow:hidden}#load b{display:block;height:100%;width:0;background:#2a231e}
+@media(max-width:859px){#top h1{display:none}#top{padding:10px;justify-content:center}#where{left:10px;bottom:10px;max-width:calc(100% - 20px)}#where p{padding:7px 11px;font-size:14px}#where{gap:5px!important;flex-wrap:nowrap!important}#where button{padding:6px 9px;font-size:14px;white-space:nowrap}#tags span{font-size:13px;padding:5px 7px}}
+</style>
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D whitetail buck. Drag to turn, scroll or pinch to zoom, tap to test a shot. Arrow keys also turn the view."></canvas>
+  <svg id="wires" aria-hidden="true"></svg><div id="tags" aria-hidden="true"></div>
+  <div id="best" class="mark" hidden></div><div id="pin" class="mark" hidden></div>
+  <div id="top">
+    <h1>Whitetail shot trainer</h1>
+    <div id="tabs" role="tablist" aria-label="Mode">
+      <button role="tab" id="tab-explore" data-m="explore">Anatomy</button><button role="tab" id="tab-shoot" data-m="shoot">Take the shot</button><button role="tab" id="tab-read" data-m="read">Call the hit</button>
+    </div>
+  </div>
+  <div id="where"><p id="setup" role="status"></p><button id="vShoot" aria-pressed="true">Shooter’s view</button><button id="vFree" aria-pressed="false">Free look</button></div>
+  <div id="load"><p id="loadtext">Loading the buck</p><i><b id="bar"></b></i></div>
+</main>
+
+<style>
+#panel{overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 28px;display:flex;flex-direction:column;gap:20px;scrollbar-color:var(--line) transparent}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row>button{flex:1 1 auto}
+.sec{display:grid;gap:12px}.sec:not([hidden])~.sec,.sec:not([hidden])~details{border-top:1px solid var(--line);padding-top:18px}
+h2{font-size:26px}h3{font-size:19px}
+.dim{color:var(--dim)}small{font-size:14px;color:var(--dim);line-height:1.4;display:block}
+label.r{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-weight:500}
+label.r output{font-family:var(--head);font-weight:600}
+label.r input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--hot);margin:0}
+#dialbox{display:grid;grid-template-columns:148px minmax(0,1fr);gap:14px;align-items:center}
+#dial{width:148px;height:148px;touch-action:none;cursor:grab;border-radius:50%}
+#angles{display:grid;gap:6px}#angles button{min-height:40px;padding:5px 12px;text-align:left}
+#rate{padding:14px 16px;border-radius:10px;background:var(--lift);display:grid;gap:4px}
+#rate h2{color:var(--c)}
+#report h2{color:var(--c)}
+#path{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+#path li{display:grid;grid-template-columns:112px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:15px}
+#path i{display:block;height:14px;border-radius:3px;background:var(--k);width:var(--w);margin-left:var(--l);min-width:4px}
+#path b{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+dl{margin:0;display:grid;gap:10px}dt{font-size:14px;color:var(--dim)}dd{margin:0}
+#score{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#score b{font:600 30px/1 var(--head)}
+#pips{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}#pips i{height:8px;border-radius:2px;background:var(--line)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.opts button{padding:6px 10px}
+.opts .yes{background:var(--good);border-color:var(--good);color:#1b2a08}.opts .no{background:var(--bad);border-color:var(--bad);color:#330b00}
+.opts button:disabled{opacity:1}
+#tally{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#tally b{display:block;font:600 34px/1 var(--head)}
+summary{cursor:pointer;font-weight:500;min-height:32px}details a{color:var(--ink)}details ul{padding-left:18px;margin:8px 0;display:grid;gap:6px;font-size:15px}
+details p{font-size:15px;margin-top:8px}
+@media(max-width:859px){.game #gear{order:8}.game details{order:9}.game #gameHead{border:0;padding:0}}
+</style>
+<aside id="panel" aria-label="Controls">
+
+  <div class="sec" id="gear">
+    <div class="row"><button id="wBow" aria-pressed="true">Archery</button><button id="wGun" aria-pressed="false">Firearm</button></div>
+    <div class="row" id="heads"><button id="hFixed" aria-pressed="true">Fixed blade</button><button id="hMech" aria-pressed="false">Mechanical</button></div>
+    <small id="gearNote"></small>
+  </div>
+
+  <div class="sec" id="gameHead" hidden>
+    <div id="score"><h2 id="round"></h2><span><b id="pts">0</b> <span class="dim">points</span></span></div>
+    <div id="pips" aria-hidden="true"></div>
+  </div>
+
+  <div class="sec" id="shootBox" hidden>
+    <p id="shootHelp">Tap the deer where you would aim. Tap again or use the arrow keys to adjust, then release. If it is a bad shot, let him walk.</p>
+    <div class="row"><button class="go" id="release" disabled>Release arrow</button><button id="pass">Let him walk</button></div>
+    <label class="r" for="gsetup" style="align-items:center"><span>Hunting from</span>
+      <select id="gsetup" style="min-height:44px;background:var(--lift);border:1px solid var(--line);border-radius:8px;padding:6px 10px"><option value="both">Blind and tree stand</option><option value="ground">Ground blind only</option><option value="tree">Tree stand only</option></select></label>
+  </div>
+
+  <div class="sec" id="readBox" hidden>
+    <p id="readHelp">The arrow is in. Drag to look at it from any side, then answer both.</p>
+    <h3>What did it hit?</h3><div class="opts" id="q1"></div>
+    <h3>Was it fatal?</h3><div class="opts" id="q2"></div>
+    <button class="go" id="check" disabled>Check answer</button>
+  </div>
+
+  <div class="sec" id="endBox" hidden>
+    <h2 id="endTitle"></h2><div id="tally"></div><p id="endNote" class="dim"></p>
+    <button class="go" id="again">Play again</button>
+  </div>
+
+  <div class="sec" id="report" hidden aria-live="polite">
+    <p id="mine" style="font-weight:500" hidden></p>
+    <h2 id="rTitle"></h2><p id="rBody"></p>
+    <ul id="path"></ul>
+    <dl id="rFacts"></dl>
+    <div class="row"><button class="go" id="next" hidden>Next deer</button><button id="clear" hidden>Remove arrow</button></div>
+  </div>
+
+  <div class="sec" id="setBox">
+    <div id="rate" role="status"><h2 id="rateT">Reading the angle</h2><p id="rateB"></p></div>
+    <div id="dialbox">
+      <svg id="dial" viewBox="-74 -74 148 148" tabindex="0" role="slider" aria-label="Where you are around the deer" aria-valuemin="0" aria-valuemax="359" aria-valuenow="90"></svg>
+      <div id="angles"></div>
+    </div>
+    <div class="row"><button id="sGround" aria-pressed="false">Ground blind</button><button id="sTree" aria-pressed="true">Tree stand</button></div>
+    <label class="r" id="hRow" for="height"><span>Stand height</span><output id="hOut"></output><input type="range" id="height" min="8" max="30" step="1" value="18"></label>
+    <label class="r" for="dist"><span>Distance</span><output id="dOut"></output><input type="range" id="dist" min="5" max="40" step="1" value="20"></label>
+  </div>
+
+  <div class="sec" id="lookBox">
+    <label class="r" for="xray"><span>See through the hide</span><output id="xOut"></output><input type="range" id="xray" min="0" max="100" step="1" value="78"></label>
+    <div class="row" id="layers"></div>
+    <div class="row"><button id="tZone" aria-pressed="true">Kill zone</button><button id="tTags" aria-pressed="true">Names</button></div>
+    <small>Orange dots show every spot where a shot from this position hits the heart or both lungs. The white ring is the aim point with the most room for error. Tap the deer to test a shot, then switch gear to compare.</small>
+  </div>
+
+  <details><summary>How it works and sources</summary>
+    <p>The buck is a mature deer, about 38 inches at the shoulder and 18 inches through the chest. Organs sit where dissection photos and bowhunter education put them, but every deer varies and this is a training model, not a scan. Shots fly straight from your eye, with no drop or wind.</p>
+    <p>Archery assumes a hunting-weight bow: heavy bone stops the arrow and the thin shoulder blade takes most of its drive. How much each broadhead gives up on bone, and how wide each shot cuts, are rough estimates, not measurements. In a 1989 to 2018 study on one Maryland base, bowhunters recovered about 91% of deer hit with mechanicals and 82% with fixed blades, so neither is the wrong choice.</p>
+    <ul>
+      <li><a href="https://www.bowhunter-ed.com/maine/studyGuide/Video-Locating-the-Vital-Area/301022_107790/">Bowhunter Ed: locating the vital area</a></li>
+      <li><a href="https://www.floridasportsman.com/editorial/shot-placement-whitetail-hunting/537920">Florida Sportsman: dissection and shot placement</a></li>
+      <li><a href="https://www.montanaknifecompany.com/blogs/news/where-to-shoot-a-whitetail-deer">John Dudley’s placement method</a></li>
+      <li><a href="https://cpw.state.co.us/learn/Pages/EHU-CH2-L15.aspx">Colorado Parks and Wildlife: how long to wait</a></li>
+      <li><a href="https://www.onxmaps.com/hunt/blog/what-to-do-after-shooting-deer">onX: after the shot</a></li>
+      <li><a href="https://deerassociation.com/does-broadhead-choice-really-matter/">National Deer Association: broadhead study</a></li>
+      <li><a href="https://www.americanhunter.org/articles/2020/8/4/shot-placement-101-where-to-shoot-a-deer">American Hunter: rifle shot placement</a></li>
+      <li><a href="https://tpwd.texas.gov/education/hunter-education/online-course/hunting-skills-1/vital-areas">Texas Parks and Wildlife: shot angles</a></li>
+      <li><a href="https://www.americanhunter.org/articles/2019/8/8/bowhunting-how-long-to-wait-before-tracking-a-deer">American Hunter: wait times</a></li>
+    </ul>
+  </details>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="anatomy.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
