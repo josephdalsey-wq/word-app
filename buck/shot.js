@@ -1,5 +1,5 @@
 {
-const $ = id => document.getElementById(id), { clamp, trace, judge } = Anatomy, RAD = Math.PI / 180, IN = 2.54, YD = 91.44, FT = 30.48;
+const $ = id => document.getElementById('s-' + id), { clamp, trace, judge } = Anatomy, RAD = Math.PI / 180, IN = 2.54, YD = 91.44, FT = 30.48;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
 const css = { good: 'var(--good)', warn: 'var(--warn)', bad: 'var(--bad)' };
@@ -29,7 +29,7 @@ const PART = { heart: ['Heart', '#d8352f'], vessels: ['Main vessels', '#e8564a']
 // ------------------------------------------------------------------ state
 const S = { mode: 'explore', gun: false, head: 'fixed', az: 100, tree: true, ht: 18, yd: 20, xray: 78, zone: true, tags: true, free: false, zoom: 1, layers: { heart: 1, lungs: 1, liver: 1, guts: 1, vessels: 1, bone: 1 } };
 const G = { shoot: null, read: null };
-let shot = null, best = null, zoneInfo = null, ready = false, dirty = true;
+let shot = null, best = null, zoneInfo = null, ready = false, dirty = true, live = false;
 
 const weapon = () => S.gun ? 'firearm' : S.head, maxYd = () => S.gun ? 200 : 40;
 const GUN = {                                                             // what changes when it is a bullet
@@ -305,6 +305,7 @@ function randomSetup(which, hard) {
   return { az: wrap(a * side), tree, ht: Math.round(rnd(12, 24)), yd: which === 'read' ? 0 : nextYd() };
 }
 function startRound(keep) {
+  if (S.mode === 'hunt') return huntRound();
   const g = G[S.mode]; S.zoom = 1; S.free = false; clearShot(); pin = null; ans = {}; $('report').hidden = $('endBox').hidden = true; setX(0); $('panel').scrollTop = 0;
   if (g.n >= ROUNDS) return finish();
   if (S.mode === 'shoot') {
@@ -327,12 +328,14 @@ function makeRead() {                                                     // cho
   return last.key in HITS && Q1.some(q => q[0] === last.key) ? last : makeRead();
 }
 function fire() {
-  const g = G.shoot; if (g.phase !== 'aim' || !pin) return; const ray = rayAt(pin.x, pin.y); setShot(ray.o, ray.d); const k = shot.j.key, lv = shot.j.level, ok = good(S.az);
+  const g = G[S.mode], hunt = S.mode === 'hunt'; if (g.phase !== 'aim' || !pin) return; const ray = rayAt(pin.x, pin.y); setShot(ray.o, ray.d); const k = shot.j.key, lv = shot.j.level, ok = good(S.az);
   let p = ['heart', 'double'].includes(k) ? (ok ? 10 : 5) : lv === 4 ? 4 : lv === 3 ? 3 : lv === 2 ? 1 : 0;
-  score(p, ['heart', 'double', 'artery', ...(S.gun ? ['spine'] : [])].includes(k) ? 'good' : k === 'miss' ? 'miss' : 'bad'); g.phase = 'done'; pin = null; reveal();
-  whenZone(() => { const m = missBy(shot), a = advice(zoneInfo); showReport(shot, { next: true, mine: `+${p} points`, extra: [['The shot', `${angleName(S.az)}, ${ok ? 'one you can take.' : 'one to pass on. ' + a[2].replace(/^(Quartering|Head|Straight)[^.]*\. /, '')}`], ...(m && ok ? [['Your aim', m]] : [])] }); $('panel').scrollTop = 0; });
+  if (hunt) { g.key = k; p = g.got = ['heart', 'double'].includes(k) ? 3 : lv === 4 ? 2 : lv >= 2 ? 1 : 0; } else score(p, ['heart', 'double', 'artery', ...(S.gun ? ['spine'] : [])].includes(k) ? 'good' : k === 'miss' ? 'miss' : 'bad');
+  g.phase = 'done'; pin = null; reveal();
+  whenZone(() => { const m = missBy(shot), a = advice(zoneInfo); showReport(shot, { next: true, mine: hunt ? `${p} of 3 points` : `+${p} points`, extra: [['The shot', `${angleName(S.az)}, ${ok ? 'one you can take.' : 'one to pass on. ' + a[2].replace(/^(Quartering|Head|Straight)[^.]*\. /, '')}`], ...(m && ok ? [['Your aim', m]] : [])] }); $('panel').scrollTop = 0; });
 }
 function passShot() {
+  if (S.mode === 'hunt') return huntWait();
   const g = G.shoot; if (g.phase !== 'aim') return; const ok = good(S.az), p = ok ? 0 : 10; score(p, ok ? 'miss' : 'good'); g.phase = 'done'; pin = null; reveal();
   whenZone(() => { const a = advice(zoneInfo); $('report').hidden = false; $('report').style.setProperty('--c', css[ok ? 'warn' : 'good']); $('mine').hidden = false; $('mine').textContent = `+${p} points`; $('rTitle').textContent = ok ? 'You could have taken that one.' : 'Right call.'; $('rBody').textContent = a[2]; $('path').innerHTML = ''; $('rFacts').innerHTML = `<div><dt>The shot</dt><dd>${angleName(S.az)}.</dd></div>`; $('next').hidden = false; $('clear').hidden = true; });
 }
@@ -344,6 +347,17 @@ function checkRead() {
   setTimeout(() => $('report').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }), 60);
 }
 function score(p, c) { const g = G[S.mode]; g.pts += p; g.n++; g.log.push(c); }
+// ---- the end of a hunt: the map hands over where he stopped, and gets back how the shot went
+let hunting = null, hadGun = false;
+function hunt(req) { hunting = req; if (S.mode !== 'hunt') hadGun = S.gun; S.gun = false; G.hunt = { ...newGame(), stop: 0, phase: 'aim' }; mode('hunt', S.mode === 'hunt'); }
+function huntRound(slide) {
+  const g = G.hunt, q = hunting.stops[g.stop]; S.zoom = 1; S.free = false; clearShot(); pin = null; for (const i of ['report', 'endBox', 'readBox']) $(i).hidden = true; $('shootBox').hidden = false; $('release').disabled = true; setX(0); $('panel').scrollTop = 0;
+  Object.assign(S, { az: wrap(q.az), yd: q.yd, tree: hunting.tree, ht: hunting.ht }); g.phase = 'aim'; if (slide) go(shooterCam(), 1100); else { Object.assign(C, shooterCam()); tween = null; } C.z = sizeAt(); needZone(true); sync();
+}
+function huntWait() {
+  const g = G.hunt; if (g.phase !== 'aim') return; if (g.stop < hunting.stops.length - 1) { g.stop++; return huntRound(true); }
+  g.phase = 'done'; g.got = 0; g.key = 'gone'; pin = null; $('shootBox').hidden = true; $('report').hidden = false; $('report').style.setProperty('--c', css.warn); $('mine').hidden = false; $('mine').textContent = '0 of 3 points'; $('rTitle').textContent = 'He walked out of range.'; $('rBody').textContent = 'You had him in range and never drew. When he turns broadside or quarters away, that is your moment.'; $('path').innerHTML = $('rFacts').innerHTML = ''; $('next').hidden = false; $('clear').hidden = true; sync();
+}
 const whenZone = f => { if (zoneInfo) f(); else pendingReport = f; };
 function reveal() { $('shootBox').hidden = true; S.free = true; track.visible = !!shot && !!shot.r; setX(.82, 700); const c = shooterCam(); go({ az: c.az + (Math.cos(c.az * RAD) * Math.sin(c.az * RAD) > 0 ? 16 : -16), el: Math.max(c.el, 9) + 5, d: c.d }, 900); sync(); }
 function finish() {
@@ -385,7 +399,7 @@ const zoneOn = () => !!zoneInfo && (S.mode === 'explore' ? S.zone : G[S.mode].ph
 // ------------------------------------------------------------------ frame loop, only draws when something changed
 let slow = 0, lastDraw = 0;
 function frame(now) {
-  requestAnimationFrame(frame); if (!ready) return;
+  requestAnimationFrame(frame); if (!ready || !live) return;
   if (tween) { const k = clamp((now - tween.t0) / tween.ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; for (const q of ['az', 'el', 'd']) C[q] = tween.from[q] + (tween.to[q] - tween.from[q]) * e; if (k === 1) tween = null; dirty = true; }
   if (xt) { const k = clamp((now - xt.t0) / xt.ms, 0, 1); uX.value = xt.a + (xt.b - xt.a) * k; if (k === 1) xt = null; applyLook(); }
   { const z = sizeAt(); if (C.z !== z) { C.z = calm || Math.abs(z - C.z) < .004 ? z : C.z + (z - C.z) * .14; dirty = true; } }
@@ -400,7 +414,7 @@ const ro = new ResizeObserver(size); ro.observe($('stage'));
 // ------------------------------------------------------------------ pointer
 const pts = new Map(); let moved = 0, pinch = 0;
 function rayAt(x, y) { aim(); const p = new THREE.Vector3(x / W * 2 - 1, 1 - y / H * 2, .5).unproject(cam), o = cam.position, d = p.sub(o).normalize(); return { o: [o.x, o.y, o.z], d: [d.x, d.y, d.z] }; }
-const locked = () => S.mode === 'shoot' && G.shoot.phase === 'aim';
+const locked = () => (S.mode === 'shoot' || S.mode === 'hunt') && G[S.mode].phase === 'aim';
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); if (pts.size === 1) moved = 0; else { moved = 99; pinch = 0; } });
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) return; const dx = e.offsetX - p[0], dy = e.offsetY - p[1]; pts.set(e.pointerId, [e.offsetX, e.offsetY]);
@@ -432,26 +446,27 @@ canvas.addEventListener('keydown', e => {
 // ------------------------------------------------------------------ controls
 const ANG = [['Broadside', 90], ['Quartering away', 132], ['Quartering to', 48], ['Facing you', 0], ['Straight away', 180]];
 $('angles').innerHTML = ANG.map(([t, a]) => `<button data-a="${a}">${t}</button>`).join('');
-$('dial').innerHTML = `<circle r="70" fill="#4a3f36"/><path id="wedgeF" fill="#7a3a2a"/><path id="wedgeB" fill="#7a3a2a"/><circle r="47" fill="#3b322b"/>
+$('dial').innerHTML = `<circle r="70" fill="#4a3f36"/><path id="s-wedgeF" fill="#7a3a2a"/><path id="s-wedgeB" fill="#7a3a2a"/><circle r="47" fill="#3b322b"/>
 <g fill="#b8956c"><path d="M0-41c3 0 4 5 4.5 10 .5 4 1 6 1 9 4 3 8 8 8 17 0 7-2 11-2 17s2 9 1 15c-1 5-6 8-12.500 8s-11.500-3-12.500-8c-1-6 1-9 1-15s-2-10-2-17c0-9 4-14 8-17 0-3 .5-5 1-9 .5-5 1.500-10 4.500-10z"/><path d="M0 33l3 8-3 5-3-5z" fill="#f3ece1"/></g><path d="M-3-31C-13-34-18-41-11-47M3-31C13-34 18-41 11-47" fill="none" stroke="#e6d8bd" stroke-width="2.4" stroke-linecap="round"/>
-<g id="me"><line x1="0" y1="0" x2="0" y2="-58" stroke="#ff6b1a" stroke-width="2" stroke-dasharray="3 4"/><circle cy="-59" r="10" fill="#ff6b1a" stroke="#241000" stroke-width="2"/></g>`;
+<g id="s-me"><line x1="0" y1="0" x2="0" y2="-58" stroke="#ff6b1a" stroke-width="2" stroke-dasharray="3 4"/><circle cy="-59" r="10" fill="#ff6b1a" stroke="#241000" stroke-width="2"/></g>`;
 const wedge = (mid, half) => { const p = a => `${(70 * Math.sin(a * RAD)).toFixed(1)} ${(-70 * Math.cos(a * RAD)).toFixed(1)}`; return `M0 0L${p(mid - half)}A70 70 0 0 1 ${p(mid + half)}Z`; };
 const LAY = [['heart', 'Heart'], ['lungs', 'Lungs'], ['liver', 'Liver'], ['guts', 'Guts'], ['vessels', 'Arteries'], ['bone', 'Bones']];
 $('layers').innerHTML = LAY.map(([k, t]) => `<button data-l="${k}" aria-pressed="true">${t}</button>`).join('');
 function sync() {
-  const ex = S.mode === 'explore', g = G[S.mode];
-  for (const b of $('tabs').children) { b.setAttribute('aria-selected', b.dataset.m === S.mode); b.tabIndex = b.dataset.m === S.mode ? 0 : -1; }
-  $('setBox').hidden = $('lookBox').hidden = !ex; $('gameHead').hidden = ex; $('panel').className = ex ? '' : 'game';
+  const ex = S.mode === 'explore', g = G[S.mode], hu = S.mode === 'hunt';
+  $('setBox').hidden = $('lookBox').hidden = !ex; $('gameHead').hidden = ex || hu; $('setupRow').hidden = $('weapon').hidden = hu; $('panel').className = ex ? '' : 'game';
   const setupText = `${S.gun && W >= 520 ? 'Firearm. ' : ''}${S.tree ? `${W < 520 ? 'Stand' : 'Tree stand,'} ${Math.round(S.ht)} ft` : W < 520 ? 'Blind' : 'Ground blind'}, ${S.yd} yd`;
   $('setup').textContent = ex ? `${W < 520 ? '' : angleName(S.az) + '. '}${setupText}` : g.phase === 'end' ? 'Round over' : setupText;
   $('vShoot').setAttribute('aria-pressed', !S.free); $('vFree').setAttribute('aria-pressed', S.free); $('vShoot').hidden = $('vFree').hidden = !ex && locked();
   canvas.classList.toggle('aim', !ex && locked());
-  if (!ex) { $('round').textContent = g.phase === 'end' ? 'Round over' : `Deer ${Math.min(g.phase === 'done' ? g.n : g.n + 1, ROUNDS)} of ${ROUNDS}`; $('pts').textContent = g.pts; $('pips').innerHTML = Array.from({ length: ROUNDS }, (_, i) => `<i style="background:${g.log[i] ? css[{ good: 'good', miss: 'warn', bad: 'bad' }[g.log[i]]] : 'var(--line)'}"></i>`).join(''); $('next').textContent = g.n >= ROUNDS ? 'See your score' : 'Next deer'; }
+  if (!ex) { $('round').textContent = g.phase === 'end' ? 'Round over' : `Deer ${Math.min(g.phase === 'done' ? g.n : g.n + 1, ROUNDS)} of ${ROUNDS}`; $('pts').textContent = g.pts; $('pips').innerHTML = Array.from({ length: ROUNDS }, (_, i) => `<i style="background:${g.log[i] ? css[{ good: 'good', miss: 'warn', bad: 'bad' }[g.log[i]]] : 'var(--line)'}"></i>`).join(''); $('next').textContent = hu ? 'Back to the map' : g.n >= ROUNDS ? 'See your score' : 'Next deer'; }
   $('gear').hidden = !ex && g.phase === 'done'; $('wBow').setAttribute('aria-pressed', !S.gun); $('wGun').setAttribute('aria-pressed', S.gun); $('heads').hidden = S.gun; $('hFixed').setAttribute('aria-pressed', S.head === 'fixed'); $('hMech').setAttribute('aria-pressed', S.head === 'mechanical');
   $('gearNote').textContent = S.gun ? 'Deer rifle or slug. Breaks bone and keeps going, with a wide wound.' : S.head === 'fixed' ? 'About a 1⅛ inch cut. Drives deeper and handles bone better.' : 'About a 2 inch cut. More forgiving at the edges, stops sooner on bone and long angles.';
   $('release').textContent = S.gun ? 'Fire' : 'Release arrow'; $('clear').textContent = S.gun ? 'Clear shot' : 'Remove arrow'; $('gsetup').options[2].textContent = 'Tree stand only';
   $('readHelp').textContent = (S.gun ? 'The orange line is the bullet going in.' : 'The arrow is in.') + ' This is what you saw at the shot. Drag to walk up and look from any side, then answer both.';
   $('shootHelp').textContent = `Tap the deer where you would aim. Tap again or use the arrow keys to adjust, then ${S.gun ? 'fire' : 'release'}. Pinch or scroll to zoom. If it is a bad shot, let him walk.`;
+  $('pass').textContent = hu ? 'Wait for a better angle' : 'Let him walk';
+  if (hu) $('shootHelp').textContent = `${g.stop ? 'He took a few steps and stopped' : 'He stopped'} at ${S.yd} yards. Tap where you would aim, tap again to adjust, then release. If the angle is bad, wait. He may turn, or he may leave.`;
   $('wedgeF').setAttribute('d', wedge(0, S.gun ? 20 : 72)); $('wedgeB').setAttribute('d', wedge(180, 22)); $('dist').max = maxYd();
   $('me').setAttribute('transform', `rotate(${S.az})`); $('dial').setAttribute('aria-valuenow', Math.round(S.az)); $('dial').setAttribute('aria-valuetext', angleName(S.az));
   for (const b of $('angles').children) b.setAttribute('aria-pressed', angleName(S.az) === b.textContent);
@@ -464,6 +479,7 @@ function changed(anim) { S.free = false; if (shot) clearShot(); $('report').hidd
 $('angles').onclick = e => { const a = e.target.dataset.a; if (a == null) return; const right = wrap(S.az) <= 180; S.az = wrap(right ? +a : -a); changed(1); };
 function gear(f) {                                                        // same shot, different gear: re-run it so the two can be compared
   f(); const keep = S.mode === 'explore' && shot; if (S.yd > maxYd()) { S.yd = 20; if (keep) clearShot(), $('report').hidden = true, S.free = false; } if (!S.free) { tween = null; Object.assign(C, shooterCam()); }
+  if (S.mode === 'hunt') return huntRound();
   if (S.mode !== 'explore') { G[S.mode].cur = null; if (G[S.mode].phase !== 'end') return startRound(); }
   if (keep && shot) { setShot(shot.o, shot.d); track.visible = !!shot.r; showReport(shot, {}); } needZone(); sync();
 }
@@ -476,7 +492,7 @@ $('layers').onclick = e => { const l = e.target.dataset.l; if (l) { S.layers[l] 
 $('tZone').onclick = () => { S.zone = !S.zone; sync(); }; $('tTags').onclick = () => { S.tags = !S.tags; sync(); };
 $('vShoot').onclick = () => { S.free = false; S.zoom = 1; go(shooterCam()); sync(); }; $('vFree').onclick = () => { S.free = true; sync(); };
 $('clear').onclick = () => { clearShot(); $('report').hidden = true; sync(); };
-$('release').onclick = fire; $('pass').onclick = passShot; $('next').onclick = () => startRound(); $('again').onclick = () => { G[S.mode] = newGame(); startRound(); };
+$('release').onclick = fire; $('pass').onclick = passShot; $('next').onclick = () => S.mode === 'hunt' ? hunting.done(G.hunt.got, G.hunt.key, HITS[G.hunt.key] ? hit(G.hunt.key) : null) : startRound(); $('again').onclick = () => { G[S.mode] = newGame(); startRound(); };
 $('gsetup').onchange = () => { if (G.shoot.phase === 'aim') startRound(); };
 for (const q of ['q1', 'q2']) $(q).onclick = e => { const v = e.target.dataset.v; if (v == null || e.target.disabled) return; ans[q] = v; for (const b of $(q).children) b.setAttribute('aria-pressed', b === e.target); $('check').disabled = !(ans.q1 && ans.q2); };
 $('check').onclick = checkRead;
@@ -485,17 +501,14 @@ $('check').onclick = checkRead;
   d.onpointerdown = e => { on = true; d.setPointerCapture(e.pointerId); set(e); }; d.onpointermove = e => on && set(e); d.onpointerup = d.onpointercancel = () => on = false;
   d.onkeydown = e => { const k = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key]; if (k) { e.preventDefault(); S.az = wrap(S.az + k); changed(); } };
 }
-$('tabs').onclick = e => { if (e.target.dataset.m) mode(e.target.dataset.m); };
-$('tabs').onkeydown = e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (k) { const b = [...$('tabs').children], n = b[(b.findIndex(x => x.dataset.m === S.mode) + k + 3) % 3]; n.focus(); mode(n.dataset.m); } };
 let keepEx = { az: S.az, tree: S.tree, ht: S.ht, yd: S.yd };
 function mode(m, first) {
   if (m === S.mode && !first) return; if (S.mode === 'explore' && !first) keepEx = { az: S.az, tree: S.tree, ht: S.ht, yd: S.yd };
   S.mode = m; S.zoom = 1; S.free = false; clearShot(); pin = null; pendingReport = null; for (const i of ['report', 'shootBox', 'readBox', 'endBox']) $(i).hidden = true; $('panel').scrollTop = 0;
-  if (location.hash.slice(1) !== m) try { history.replaceState(null, '', '#' + m); } catch { }
+  if (m !== 'hunt' && hadGun) { S.gun = true; hadGun = false; }
   if (m === 'explore') { Object.assign(S, keepEx); S.yd = Math.min(S.yd, maxYd()); setX(S.xray / 100); Object.assign(C, shooterCam()); tween = null; needZone(); sync(); }
-  else { if (!G[m]) G[m] = newGame(); startRound(G[m].phase === 'aim' || G[m].phase === 'ask'); }
+  else { if (!G[m]) G[m] = newGame(); if (m === 'hunt') huntRound(); else startRound(G[m].phase === 'aim' || G[m].phase === 'ask'); }
 }
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['explore', 'shoot', 'read'].includes(h)) mode(h); });
 
 // ------------------------------------------------------------------ start
 async function load() {
@@ -503,14 +516,18 @@ async function load() {
   for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; $('bar').style.width = Math.min(100, n / 25800) + '%'; $('loadtext').textContent = `Loading the buck, ${(n / 1e6).toFixed(1)} of 2.6 MB`; }
   return JSON.parse(await new Blob(parts).text());
 }
-async function start(saved) {
-  saved = saved || {}; if (saved.S) { Object.assign(S, saved.S, { mode: 'explore', free: false, zoom: 1 }); keepEx = saved.ex || keepEx; Object.assign(G, saved.G || {}); }
-  try { build(await load()); } catch (e) { $('loadtext').textContent = 'The deer did not load. Reload the page to try again.'; console.error(e); return; }
-  size(); ready = true; $('load').remove(); requestAnimationFrame(frame);
-  const h = location.hash.slice(1), m = saved.mode || (['explore', 'shoot', 'read'].includes(h) ? h : 'explore'); mode(m, true);
-}
-const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ S: { ...S, ...(S.mode === 'explore' ? {} : keepEx) }, ex: keepEx, mode: S.mode, G: JSON.parse(JSON.stringify(G)) }));
-if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
-window.__t = { M, cam, R, scene, THREE, T0, sun, S, G, C, go: () => dirty = true, get shot() { return shot; }, get zone() { return zoneInfo; }, zoneWork, posOf, shooterCam, advice, angleName };
+let boot = null, entered = false;
+const load1 = async saved => {
+  if (saved && saved.S) { Object.assign(S, saved.S, { mode: 'explore', free: false, zoom: 1 }); keepEx = saved.ex || keepEx; Object.assign(G, saved.G || {}, { hunt: null }); }
+  try { build(await load()); } catch (e) { $('loadtext').textContent = 'The deer did not load. Reload the page to try again.'; throw e; }
+  ready = true; $('load').remove(); requestAnimationFrame(frame);
+};
+window.ShotApp = {
+  boot: saved => boot = boot || load1(saved),
+  show(on) { live = on; if (on) { size(); dirty = true; } },
+  async setMode(m) { await boot; if (m !== S.mode) mode(m, false); else if (!entered) mode(m, true); entered = true; },
+  async hunt(req) { await boot; size(); hunt(req); entered = true; },
+  save: () => ({ S: { ...S, gun: S.gun || hadGun, ...(S.mode === 'explore' ? {} : keepEx) }, ex: keepEx, G: JSON.parse(JSON.stringify({ ...G, hunt: null })) })
+};
+window.__s = { S, G, C, go: () => dirty = true, get shot() { return shot; }, get zone() { return zoneInfo; }, aim: (x, y) => { pin = { x, y }; $('release').disabled = false; dirty = true; }, spot() { aim(); const p = zoneInfo.best.clone().project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H]; } };
 }

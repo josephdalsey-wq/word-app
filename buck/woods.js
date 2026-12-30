@@ -21,6 +21,8 @@ const Woods = (() => {
     swamp: { n: 'Flooded swamp', thick: .3, cost: 2.9, food: [.05, .05, .05, .05], wet: 1 },
     water: { n: 'Water', thick: 0, cost: 45, food: [0, 0, 0, 0], wet: 1, open: 1 },
     ford: { n: 'Shallow crossing', thick: .2, cost: 1.6, food: [0, 0, 0, 0], wet: 1 },
+    garden: { n: 'Yard plantings', thick: .32, cost: 2.4, food: [.55, .55, .5, .95] },
+    hay: { n: 'Hay field', thick: 0, cost: 4.2, food: [.3, .2, .15, .1], open: 1 },
     corn: { n: 'Standing corn', thick: .5, cost: 1.5, food: [.35, .75, .6, 1] },
     cut: { n: 'Picked corn', thick: 0, cost: 4.6, food: [.5, .8, .6, .6], open: 1 },
     beans: { n: 'Soybeans', thick: .05, cost: 4.2, food: [1, .5, .4, .85], open: 1 },
@@ -74,13 +76,59 @@ const Woods = (() => {
     { name: 'The clearcut', place: 'Steep timber', season: 1, time: 'pm', wind: 'SW', mph: 4, truck: [590, 40], winds: ['SW', 'W', 'NE', 'NW'], seasons: [1, 0, 3],
       tip: 'Barely any wind on a steep hill. When the sun drops, cold air slides downhill and takes your scent with it.',
       h: (x, y) => { const r = top(ridge([[-40, 420, 200], [220, 470, 225], [460, 600, 200]], 150), ridge([[230, 450, 200], [330, 330, 130], [400, 240, 70]], 62))(x, y); return 15 + bench(r, 78, 118) + 5 * noise(x / 65, y / 65); }, base: 'hard',
-      paint: [['thick', poly([[250, 480], [455, 500], [470, 330], [385, 318], [372, 395], [262, 405]])], ['thick', oval(110, 300, 50, 26, 15)], ['oak', oval(410, 135, 95, 40, 4)], ['green', oval(130, 110, 62, 40, 10)], ['water', line([[0, 30], [200, 50], [420, 60], [600, 20]], 5)], ['ford', oval(300, 54, 14, 12)], ['road', line([[592, 0], [592, 130]], 6)]] }
+      paint: [['thick', poly([[250, 480], [455, 500], [470, 330], [385, 318], [372, 395], [262, 405]])], ['thick', oval(110, 300, 50, 26, 15)], ['oak', oval(410, 135, 95, 40, 4)], ['green', oval(130, 110, 62, 40, 10)], ['water', line([[0, 30], [200, 50], [420, 60], [600, 20]], 5)], ['ford', oval(300, 54, 14, 12)], ['road', line([[592, 0], [592, 130]], 6)]] },
+    // ---- small places: own = the ground you may hunt [west, south, east, north]; houses are checked for safety zones, yours first
+    { name: 'Two-acre lot', place: 'Suburbs', acres: 2, own: [308, 92, 372, 243], season: 1, time: 'pm', wind: 'N', mph: 6, truck: [352, 98], winds: ['N', 'NW', 'S'], seasons: [1, 0, 3],
+      houses: [[340, 124], [60, 118], [150, 122], [245, 118], [435, 120], [535, 116], [90, 455], [200, 460], [310, 452], [420, 458], [530, 455]],
+      tip: 'Your land is inside the white line. He does not live on it. He sleeps on one neighbor and eats on another, so find where he cuts through.',
+      h: (x, y) => 34 + 6 * noise(x / 80, y / 80) - 16 * exp(-((line([[0, 290], [180, 268], [340, 262], [600, 246]], 0)(x, y) / 38) ** 2)), base: 'hard',
+      paint: [['thick', oval(108, 212, 62, 27, -4)], ['oak', oval(492, 200, 62, 30, 4)], ['garden', oval(520, 160, 50, 11)], ['yard', oval(340, 124, 33, 27)], ['yard', oval(60, 112, 40, 34)], ['yard', oval(150, 114, 38, 34)], ['yard', oval(245, 112, 40, 36)], ['yard', oval(435, 114, 42, 34)], ['yard', oval(535, 110, 42, 32)], ['yard', oval(90, 458, 46, 40)], ['yard', oval(200, 462, 44, 38)], ['yard', oval(310, 455, 44, 42)], ['yard', oval(420, 460, 44, 38)], ['yard', oval(530, 458, 46, 40)], ['yard', oval(100, 20, 60, 24)], ['yard', oval(260, 18, 60, 22)], ['yard', oval(430, 20, 64, 24)], ['yard', oval(150, 575, 60, 24)], ['yard', oval(330, 578, 60, 22)], ['yard', oval(500, 576, 60, 24)], ['water', line([[0, 290], [180, 268], [340, 262], [600, 246]], 7)], ['road', line([[0, 66], [600, 66]], 7)], ['road', line([[0, 520], [600, 520]], 7)]] },
+    { name: 'Twenty-acre farm', place: 'Small farm', acres: 20, own: [180, 100, 422, 500], season: 1, time: 'pm', wind: 'NW', mph: 8, truck: [402, 104], winds: ['NW', 'SW', 'N'], seasons: [1, 0, 3],
+      houses: [[388, 128], [545, 118], [70, 110]],
+      tip: 'Twenty acres is mostly open field, with timber on both neighbors. Which part of your ground would he dare walk across in daylight?',
+      h: (x, y) => 24 + 9 * noise(x / 140, y / 140) + 10 * ss(200, 0, x), base: 'hay',
+      paint: [['hard', poly([[0, 82], [150, 90], [158, 600], [0, 600]])], ['hard', poly([[0, 540], [600, 552], [600, 600], [0, 600]])], ['thick', oval(74, 392, 46, 72, 5)], ['hard', line([[140, 338], [300, 322], [450, 334]], 12)], ['oak', oval(502, 330, 58, 74)], ['grass', poly([[235, 392], [408, 392], [408, 490], [235, 490]])], ['hard', line([[192, 120], [190, 338]], 9)], ['green', poly([[222, 178], [330, 178], [330, 250], [222, 250]])], ['hard', oval(385, 222, 32, 30)], ['yard', oval(388, 128, 30, 23)], ['yard', oval(545, 118, 40, 30)], ['yard', oval(70, 112, 34, 26)], ['road', line([[0, 72], [600, 72]], 7)]] },
+    { name: 'Five-acre woodlot', place: 'Edge of town', acres: 5, own: [245, 190, 355, 410], season: 2, time: 'am', wind: 'N', mph: 7, truck: [300, 186], winds: ['N', 'NW', 'S', 'W'], seasons: [2, 1],
+      houses: [[565, 420], [565, 525], [470, 548], [60, 130]],
+      tip: 'Five acres between a pond and a field, and it is the rut. Bucks are cruising. They have to go around the water somehow.',
+      h: (x, y) => 30 + 12 * noise(x / 120 + 2, y / 120) - 8 * exp(-(hypot((x - 300) / 90, (y - 490) / 60) ** 2)), base: 'hard',
+      paint: [['cut', poly([[110, 60], [430, 60], [430, 178], [110, 178]])], ['thick', oval(92, 335, 56, 52)], ['thick', oval(455, 338, 36, 44)], ['oak', oval(478, 262, 44, 34)], ['green', poly([[470, 180], [575, 185], [575, 250], [480, 246]])], ['water', oval(300, 478, 80, 50, 4)], ['yard', oval(565, 420, 34, 38)], ['yard', oval(565, 525, 36, 40)], ['yard', oval(470, 550, 40, 34)], ['yard', oval(60, 130, 40, 40)], ['road', line([[0, 30], [600, 30]], 7)]] },
+    BIG()
   ];
+
+  // ---- a thousand acres: 2,200 yards on a side. The puzzle starts on the whole block, then moves to one 75-acre piece of it.
+  function BIG() {
+    const s = 2200 / SIZE, H0 = top(ridge([[-100, 1500, 330], [600, 1660, 380], [1200, 1460, 290], [1700, 1660, 360], [2300, 1500, 320]], 250), ridge([[610, 1640, 365], [560, 1220, 260], [470, 820, 110]], 125), ridge([[1230, 1460, 285], [1350, 1080, 235], [1500, 720, 100]], 135), ridge([[1740, 1640, 355], [1850, 1260, 235], [1960, 880, 90]], 125), ridge([[150, 330, 90], [700, 240, 140], [1060, 330, 70]], 160));
+    const H = (x, y) => 50 + H0(x, y) + 9 * noise(x / 90, y / 90) + 14 * noise(x / 300, y / 300);
+    const P = [['pine', oval(260, 1130, 210, 230)], ['pine', oval(2000, 480, 180, 160)], ['oak', oval(860, 860, 200, 80, -6)], ['oak', oval(1690, 640, 170, 80, 10)], ['oak', oval(300, 760, 130, 60)], ['oak', oval(1100, 1960, 260, 80)], ['thick', poly([[1390, 1230], [1590, 1240], [1610, 930], [1430, 900]])], ['thick', oval(640, 1190, 62, 125, 6)], ['thick', oval(1945, 1160, 60, 140, 8)], ['thick', oval(450, 560, 100, 48, -8)], ['thick', oval(1150, 1330, 60, 70)], ['swamp', oval(1060, 590, 180, 110, 5)], ['cedar', oval(1080, 610, 50, 32)], ['cedar', oval(950, 560, 34, 28)], ['green', oval(1230, 800, 52, 38, 10)], ['green', oval(700, 420, 46, 34)], ['green', oval(1800, 860, 46, 34, -8)], ['lane', line([[0, 1420], [900, 1040], [2200, 760]], 16)], ['lane', line([[1100, 80], [1290, 420], [1300, 760]], 6)], ['water', line([[0, 690], [430, 660], [880, 500], [1240, 520], [1650, 300], [2200, 240]], 7)], ['ford', oval(640, 588, 22, 22)], ['ford', oval(1450, 405, 22, 22)], ['road', line([[0, 60], [2200, 60]], 9)]];
+    return { name: 'Big timber', place: 'Big woods', acres: 1000, season: 1, time: 'pm', wind: 'W', mph: 8, truck: [300, 18], winds: ['W', 'NW', 'SW', 'E'], seasons: [1, 0, 3], base: 'hard', up: 1.7 / s, every: 40,
+      tip: 'You cannot hunt it all. Pick the 75 acres with the best mix of thick cover, food and shape, far enough in that other hunters do not bother.',
+      h: (x, y) => H(x * s, y * s), paint: P.map(([k, f]) => [k, (x, y) => f(x * s, y * s)]), big: { s, H, P, gates: [[1100, 66], [230, 66], [1960, 66]] } };
+  }
+  const extra = []; const mapOf = m => m < 100 ? MAPS[m] : extra[m - 100];
+  // cut a 600-yard piece out of the big block, corner at (ox, oy) in real yards
+  function piece(m, ox, oy) {
+    ox = clamp(round(ox / 20) * 20, 0, 1600); oy = clamp(round(oy / 20) * 20, 0, 1600); const i = extra.findIndex(e => e.sub.ox === ox && e.sub.oy === oy); if (i >= 0) return 100 + i;
+    const M = MAPS[m], b = M.big, g = b.gates.map(q => [clamp(q[0] - ox, 6, 594), clamp(q[1] - oy, 6, 594), hypot(q[0] - ox - 300, q[1] - oy - 300)]).sort((a, c) => a[2] - c[2])[0]; let low = 1e9; for (let y = 0; y <= 600; y += 40) for (let x = 0; x <= 600; x += 40) low = min(low, b.H(x + ox, y + oy)); low = floor(low / 10) * 10 - 20;
+    extra.push({ name: M.name, place: M.place, season: M.season, time: M.time, wind: M.wind, mph: M.mph, winds: M.winds, seasons: M.seasons, truck: [g[0], g[1]], base: M.base, tip: 'This is the piece you walked in to. Now find where he lies down.', walk: true, sub: { of: m, ox, oy }, h: (x, y) => b.H(x + ox, y + oy) - low, paint: b.P.map(([k, f]) => [k, (x, y) => f(x + ox, y + oy)]) });
+    return 99 + extra.length;
+  }
+  // how good is the 75 acres centred on (x, y) of the overview?
+  function areaParts(L, season, x, y) {
+    const { s, gates } = L.M.big, half = 300 / s; x = clamp(x, half, SIZE - half); y = clamp(y, half, SIZE - half); let n = 0, th = 0, fo = 0, lo = 1e9, hi = -1e9, wet = 0;
+    for (let b = -half; b <= half; b += STEP) for (let a = -half; a <= half; a += STEP) { const k = at(x + a, y + b), c = COVER[L.c[k]]; n++; if (c.thick > .8) th++; if (c.food[season] >= .7) fo++; if (L.c[k] === 'swamp') wet++; lo = min(lo, L.h[k]); hi = max(hi, L.h[k]); }
+    const walk = min(...gates.map(g => hypot(g[0] / s - x, g[1] / s - y))) * s; return { x, y, thick: th / n, food: fo / n, relief: hi - lo, wet: wet / n, walk };
+  }
+  const areaScore = p => .32 * ss(.01, .07, p.thick) + .27 * ss(.01, .1, p.food) + .13 * ss(20, 110, p.relief) + .28 * ss(350, 950, p.walk) - .15 * ss(1500, 2000, p.walk);
+  function areaMap(L, season) { if (L['area' + season]) return L['area' + season]; const o = new Float32Array(CELLS); let top = null; for (let j = 0; j < N; j += 4) for (let i = 0; i < N; i += 4) { const p = areaParts(L, season, i * STEP, j * STEP), v = areaScore(p); if (!top || v > top.v) top = { v, x: p.x, y: p.y }; for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) if (i + a < N && j + b < N) o[id(i + a, j + b)] = v; } return L['area' + season] = { f: L.avg(o, 14), top }; }
+  function gradeArea(L, season, x, y) { const v = areaScore(areaParts(L, season, x, y)) / areaMap(L, season).top.v; return v > .88 ? 3 : v > .7 ? 2 : v > .5 ? 1 : 0; }
+  function whyArea(L, season, x, y) { const p = areaParts(L, season, x, y), m = round(p.walk / 50) * 50; return [p.thick > .05 ? ['good', 'Thick bedding cover', 'Somewhere for him to spend the day.'] : p.thick > .015 ? ['ok', 'A little thick cover', 'He may bed here, but there is not much to choose from.'] : ['bad', 'No thick cover', 'Open woods all the way through. Deer pass by, but they do not live here.'], p.food > .06 ? ['good', 'Food close by', season === 3 ? 'Something left to eat in winter.' : 'Acorns or a food plot within a short walk.'] : p.food > .015 ? ['ok', 'A little food', 'Not enough to hold him all season.'] : ['bad', 'No food to speak of', 'He would walk through here to get somewhere better.'], p.relief > 70 ? ['good', 'Shape to the land', 'Ridges and points give him shelter from the wind and give you funnels to hunt.'] : p.wet > .08 ? ['good', 'Wet ground', 'A swamp keeps most hunters out.'] : ['ok', 'Fairly plain ground', 'Fewer terrain features steer his travel.'], p.walk > 1600 ? ['ok', `${m} yards from a gate`, 'Quiet, but think about dragging a deer out.'] : p.walk > 800 ? ['good', `${m} yards from a gate`, 'Far enough that most hunters stop short.'] : p.walk > 500 ? ['ok', `${m} yards from a gate`, 'Other hunters will reach this too.'] : ['bad', `Only ${m} yards from a gate`, 'Everybody hunts here first, and he knows it.']]; }
+  const inside = (o, x, y) => !o || x >= o[0] && x <= o[2] && y >= o[1] && y <= o[3];
 
   // ---- turn a map into grids ----
   const cache = {};
   function land(m) {
-    if (cache[m]) return cache[m]; const M = MAPS[m], h = new Float32Array(CELLS), c = new Array(CELLS);
+    if (cache[m]) return cache[m]; const M = mapOf(m), h = new Float32Array(CELLS), c = new Array(CELLS);
     const cover = (x, y) => { let t = M.base; const w = 7 * noise(x / 26 + m, y / 26) + 3 * noise(x / 9, y / 9 + m); for (const [k, f] of M.paint) { const straight = k === 'road' || k === 'water' || k === 'ford' || k === 'lane'; if (f(x, y) + (straight ? 0 : COVER[k].open || k === 'corn' ? w * .3 : w) < 0) t = k; } return t; };
     for (let k = 0; k < CELLS; k++) { h[k] = M.h(X(k), Y(k)); c[k] = cover(X(k), Y(k)); }
     const gx = new Float32Array(CELLS), gy = new Float32Array(CELLS), slope = new Float32Array(CELLS);
@@ -92,9 +140,9 @@ const Woods = (() => {
     const thick = avg(c.map(t => COVER[t].thick), 14), wet = avg(c.map(t => t === 'swamp' ? 1 : 0), 55);
     // straight-line distance to the nearest cell of some kind
     const dist = test => { const d = new Float32Array(CELLS).fill(1e6); for (let k = 0; k < CELLS; k++) if (test(c[k])) d[k] = 0; for (let p = 0; p < 2; p++) for (let q = 0; q < CELLS; q++) { const k = p ? CELLS - 1 - q : q, i = k % N, j = floor(k / N), s = p ? 1 : -1; const t = (a, b, w) => { if (i + a >= 0 && i + a < N && j + b >= 0 && j + b < N) d[k] = min(d[k], d[id(i + a, j + b)] + w); }; t(s, 0, 5); t(0, s, 5); t(s, s, 7.07); t(-s, s, 7.07); } return d; };
-    const dMan = dist(t => COVER[t].man), dOpen = dist(t => COVER[t].open && t !== 'water'), dHide = dist(t => COVER[t].thick >= .3), dThick = dist(t => COVER[t].thick >= .58), dWater = dist(t => t === 'water');
+    const dMan = dist(t => COVER[t].man), dOpen = dist(t => COVER[t].open && t !== 'water'), dHide = dist(t => COVER[t].thick >= .3), dThick = dist(t => COVER[t].thick >= .58), dWater = dist(t => t === 'water'), dTree = dist(t => t === 'hard' || t === 'oak' || t === 'pine' || t === 'cedar');
     for (let k = 0; k < CELLS; k++) dMan[k] = min(dMan[k], hypot(X(k) - M.truck[0], Y(k) - M.truck[1]));
-    return cache[m] = { M, m, h, c, gx, gy, slope, rel, relief, thick, wet, dMan, dOpen, dHide, dThick, dWater, cover, avg };
+    return cache[m] = { M, m, h, c, gx, gy, slope, rel, relief, thick, wet, dMan, dOpen, dHide, dThick, dWater, dTree, cover, avg };
   }
   const heightAt = (L, x, y) => { const u = clamp(x / STEP, 0, N - 1.001), v = clamp(y / STEP, 0, N - 1.001), i = floor(u), j = floor(v), a = u - i, b = v - j; return mix(mix(L.h[id(i, j)], L.h[id(i + 1, j)], a), mix(L.h[id(i, j + 1)], L.h[id(i + 1, j + 1)], a), b); };
 
@@ -163,7 +211,9 @@ const Woods = (() => {
     for (let k = 0; k < CELLS; k++) o[k] /= n; return L.avg(o, 7);
   }
   const SMELL = .02, BOW = 25;
+  const smellAt = blind => blind ? SMELL * .65 : SMELL;                     // on the ground your scent stays at nose height, so he picks it up sooner
 
+  const look = (m, day) => ({ L: land(m), day });
   // ---- one full puzzle ----
   function solve(m, day) {
     const L = land(m), M = L.M; day = day || { season: M.season, time: M.time, wind: M.wind, mph: M.mph };
@@ -178,29 +228,31 @@ const Woods = (() => {
     for (const [a, b] of p) { if (hypot(a - x, b - y) < 30) break; for (const [c, d] of S.path) if (hypot(a - c, b - d) < 5) cross = true; }
     return { pts: p, cross };
   }
-  function sit(S, x, y, quick) {
-    const { L, path } = S, k = at(x, y), t = COVER[L.c[k]], air = scent(L, S.day, x, y, quick ? 110 : 320), out = { x, y, air };
-    let near = 1e9, ni = 0; path.forEach((p, i) => { const d = hypot(p[0] - x, p[1] - y); if (d < near) { near = d; ni = i; } });
-    out.near = near; out.toBed = hypot(S.bed[0] - x, S.bed[1] - y);
-    let shot = -1; if (near <= BOW) { shot = path.findIndex(p => hypot(p[0] - x, p[1] - y) <= BOW); let best = shot; for (let i = shot; i < path.length && hypot(path[i][0] - x, path[i][1] - y) <= BOW + 1; i++) if (hypot(path[i][0] - x, path[i][1] - y) < hypot(path[best][0] - x, path[best][1] - y)) best = i; shot = best; }
-    let bust = -1; for (let i = 0; i < path.length; i++) if (air[at(...path[i])] > SMELL && hypot(path[i][0] - x, path[i][1] - y) > 7) { bust = i; break; }
+  function sit(S, x, y, quick, blind = false) {                            // blind: ground blind; otherwise a tree stand or saddle
+    const { L, path } = S, k = at(x, y), t = COVER[L.c[k]], air = scent(L, S.day, x, y, quick ? 110 : 320), out = { x, y, air, blind }, smell = smellAt(blind);
+    const own = L.M.own, mine = p => inside(own, p[0], p[1]); let near = 1e9, ni = 0; path.forEach((p, i) => { const d = hypot(p[0] - x, p[1] - y); if (d < near) { near = d; ni = i; } });
+    out.near = near; out.ni = ni; out.toBed = hypot(S.bed[0] - x, S.bed[1] - y);
+    let shot = path.findIndex(p => hypot(p[0] - x, p[1] - y) <= BOW && mine(p)); if (shot >= 0) { let best = shot; for (let i = shot; i < path.length && hypot(path[i][0] - x, path[i][1] - y) <= BOW + 1; i++) if (mine(path[i]) && hypot(path[i][0] - x, path[i][1] - y) < hypot(path[best][0] - x, path[best][1] - y)) best = i; shot = best; }
+    let bust = -1; for (let i = 0; i < path.length; i++) if (air[at(...path[i])] > smell && hypot(path[i][0] - x, path[i][1] - y) > 7) { bust = i; break; }
     out.shot = shot; out.bust = bust; const start = S.day.time === 'am' ? -1 : 0;
     out.cover = t.open && L.dHide[k] > 14 || t.wet && L.c[k] !== 'ford';
-    if (t.man || L.c[k] === 'water') out.end = 'nogo';
+    if (!inside(own, x, y)) out.end = 'offland';
+    else if (t.man || L.c[k] === 'water') out.end = 'nogo';
+    else if (!blind && L.dTree[k] > 10) out.end = 'notree';
     else if (out.toBed < 55) out.end = 'bumped';
-    else if (S.day.time === 'pm' && air[at(...S.bed)] > SMELL) out.end = 'bedwind';
+    else if (S.day.time === 'pm' && air[at(...S.bed)] > smell) out.end = 'bedwind';
     else if (out.cover && near < 90) out.end = 'seen';
     else if (bust >= 0 && (shot < 0 || bust < shot)) out.end = 'winded';
-    else if (shot >= 0) out.end = 'shot'; else out.end = 'far';
+    else if (shot >= 0) out.end = 'shot'; else out.end = near <= BOW ? 'across' : 'far';
     out.bustAfter = out.end === 'shot' && bust > shot;
     if (!quick) { const w = walkIn(S, x, y); out.walk = w.pts; out.cross = w.cross; }
     out.pts = out.end === 'shot' ? (out.cross ? 2 : 3) : out.end === 'far' ? 1 : 0;
     return out;
   }
-  function bestSit(S) {
-    if (S.best) return S.best; const all = []; const n = S.path.length;
-    for (let i = floor(n * .22); i < n - 3; i += 5) for (let a = 0; a < 10; a++) { const x = S.path[i][0] + 18 * cos(a * PI / 5), y = S.path[i][1] + 18 * sin(a * PI / 5); if (x < 8 || y < 8 || x > 592 || y > 592) continue; const c = COVER[S.L.c[at(x, y)]]; if (c.open || c.wet) continue; const r = sit(S, x, y, true); if (r.end !== 'shot') continue; const v = (r.bust < 0 ? 40 : 0) + min(r.toBed, 170) * .3 - abs(r.near - 17) + S.L.thick[at(x, y)] * 6 + min(S.L.dMan[at(x, y)], 90) * .1 - 18 * ss(.8, 1, i / n); all.push({ v, x, y }); }
-    all.sort((a, b) => b.v - a.v); let hold = null; for (const c of all.slice(0, 14)) { const f = sit(S, c.x, c.y); if (f.pts === 3) return S.best = f; if (f.pts === 2) hold = hold || f; } return S.best = hold;
+  function bestSit(S, blind = false) {
+    const key = blind ? 'bestBlind' : 'best'; if (S[key] !== undefined) return S[key]; const all = []; const n = S.path.length;
+    for (let i = floor(n * .22); i < n - 3; i += S.L.M.own ? 3 : 5) for (let a = 0; a < 10; a++) { const x = S.path[i][0] + 18 * cos(a * PI / 5), y = S.path[i][1] + 18 * sin(a * PI / 5); if (x < 8 || y < 8 || x > 592 || y > 592 || !inside(S.L.M.own, x, y)) continue; const c = COVER[S.L.c[at(x, y)]]; if (c.open || c.wet) continue; const r = sit(S, x, y, true, blind); if (r.end !== 'shot') continue; const v = (r.bust < 0 ? 40 : 0) + min(r.toBed, 170) * .3 - abs(r.near - 17) + S.L.thick[at(x, y)] * 6 + min(S.L.dMan[at(x, y)], 90) * .1 - 18 * ss(.8, 1, i / n); all.push({ v, x, y }); }
+    all.sort((a, b) => b.v - a.v); let hold = null; for (const c of all.slice(0, 14)) { const f = sit(S, c.x, c.y, false, blind); if (f.pts === 3) return S[key] = f; if (f.pts === 2) hold = hold || f; } return S[key] = hold;
   }
 
   // ---- grading and reasons ----
@@ -226,7 +278,7 @@ const Woods = (() => {
     const { L, day } = S, k = at(x, y), t = L.c[k], c = COVER[t], f = c.food[day.season], r = [], d = hypot(x - S.bed[0], y - S.bed[1]);
     if (day.season === 2) { const v = near(S.foods, x, y) / S.foods[at(...S.food)]; if (L.doe && L.doe[k]) r.push(['ok', 'Inside the doe bedding', 'Right thicket. He would rather smell it from the edge than walk through it.']); else if (v > .5) r.push(['good', 'Downwind edge of doe bedding', `The ${WORD[day.wind]} wind blows through the thicket to him. One pass and he knows if a doe is ready.`]); else r.push(['bad', f > .5 ? 'Food, but no does bedded' : 'No does here', 'In the rut he looks for does first. They bed in thick cover close to food.']); }
     else {
-      const NOTE = { oak: ['White oak acorns are falling, but the green fields are still easy.', 'White oak acorns are down. Sweet, high in energy and eaten first.', '', 'Most acorns are gone by January.'], beans: ['Green soybean leaves are the best thing on the farm in September.', 'The leaves have dried up. Pods get eaten later.', '', 'Leftover pods are high in energy when it is cold.'], corn: ['Corn is still green and milky. Not the main draw yet.', 'Ripe corn, and he can eat without leaving cover.', '', 'Standing corn in January is food and cover in one.'], green: ['Tender young growth.', 'Tender and green while the woods turn brown.', '', 'Nearly the last green food left in winter.'], cut: ['Some waste grain on the ground.', 'Spilled grain on the ground.', '', 'Mostly picked over by now.'], thick: ['Some twigs and leaves to nibble.', 'Some browse, more of a snack.', '', 'Twigs and buds keep him going in winter.'], brush: ['Browse, always there.', 'Browse, always there.', '', 'Browse, always there.'] };
+      const NOTE = { garden: ['Hostas and shrubs get nibbled.', 'Shrubs and garden plants, watered and easy to reach.', '', 'Evergreen shrubs by the houses are a winter salad bar.'], oak: ['White oak acorns are falling, but the green fields are still easy.', 'White oak acorns are down. Sweet, high in energy and eaten first.', '', 'Most acorns are gone by January.'], beans: ['Green soybean leaves are the best thing on the farm in September.', 'The leaves have dried up. Pods get eaten later.', '', 'Leftover pods are high in energy when it is cold.'], corn: ['Corn is still green and milky. Not the main draw yet.', 'Ripe corn, and he can eat without leaving cover.', '', 'Standing corn in January is food and cover in one.'], green: ['Tender young growth.', 'Tender and green while the woods turn brown.', '', 'Nearly the last green food left in winter.'], cut: ['Some waste grain on the ground.', 'Spilled grain on the ground.', '', 'Mostly picked over by now.'], thick: ['Some twigs and leaves to nibble.', 'Some browse, more of a snack.', '', 'Twigs and buds keep him going in winter.'], brush: ['Browse, always there.', 'Browse, always there.', '', 'Browse, always there.'] };
       r.push([f > .65 ? 'good' : f > .3 ? 'ok' : 'bad', c.n, (NOTE[t] && NOTE[t][day.season]) || (f > .3 ? 'Some food here.' : `Little to eat here in ${MONTH[day.season]}.`)]);
       r.push(L.dHide[k] < 30 ? ['good', 'Close to cover', 'He can step back out of sight in a few jumps.'] : ['ok', 'Far from cover', 'Big bucks feed the middle after dark. In daylight they hug the edge.']);
       r.push(d < 60 ? ['ok', 'On top of his bed', 'He gets up and walks before he eats for real.'] : d < 380 ? ['good', 'Short walk from bed', 'Close enough to reach before dark.'] : ['ok', 'Long walk from bed', 'He would likely get here after dark.']);
@@ -250,6 +302,6 @@ const Woods = (() => {
   // tracks, rubs and scrapes along his real route
   function sign(S) { const o = [], n = S.path.length; for (const [f, t] of [[.72, 'Rub'], [.45, 'Tracks'], [.2, 'Rub'], [.88, 'Scrape'], [.58, 'Droppings']]) o.push({ t, at: S.path[clamp(round(n * (S.day.time === 'am' ? 1 - f : f)), 2, n - 3)] }); return o; }
 
-  return { SIZE, STEP, N, CELLS, MAPS, COVER, SEASON, MONTH, DIRS, WORD, SMELL, BOW, X, Y, at, clamp, ss, mix, noise, hash, blowTo, land, heightAt, solve, sit, bestSit, scent, airAt, spaced, soften, gradeBed, gradeFood, gradePath, whyBed, whyFood, whyPath, sign, pathCost };
+  return { map: mapOf, piece, look, areaMap, areaParts, gradeArea, whyArea, inside, SIZE, STEP, N, CELLS, MAPS, COVER, SEASON, MONTH, DIRS, WORD, SMELL, BOW, X, Y, at, clamp, ss, mix, noise, hash, blowTo, land, heightAt, solve, sit, bestSit, scent, airAt, spaced, soften, gradeBed, gradeFood, gradePath, whyBed, whyFood, whyPath, sign, pathCost };
 })();
 if (typeof module !== 'undefined') module.exports = Woods;
