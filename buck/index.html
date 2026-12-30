@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Whitetail trainer</title>
-<meta name="claude:search" content="A 3D whitetail deer hunting game and trainer. Hunt eight pieces of ground: find where a buck beds, feeds and walks, hang a stand he will not smell, then take the bow shot on a 3D deer and learn what you hit. Also a live map where wind and season move the deer, a field guide to saddles, benches and points, a see-through deer anatomy viewer, and two shot placement games. Misty 3D scenes beside bark-brown panels. Also a deer patterning, topo map and bowhunting simulator.">
-<meta name="description" content="Read the map, find the buck, hang your stand and make the shot. A 3D whitetail trainer.">
+<meta name="claude:search" content="A 3D whitetail deer hunting game and trainer. Hunt 300 situations on 60 maps, or brand new ground every time, in any wind, rain, snow, heat or cold: find where a buck beds, feeds and walks, hang a stand he will not smell, then take the bow shot on a 3D deer and learn what you hit. Also a live map where wind and season move the deer, a field guide to saddles, benches and points, a see-through deer anatomy viewer, and two shot placement games. Misty 3D scenes beside bark-brown panels. Also a deer patterning, topo map and bowhunting simulator.">
+<meta name="description" content="Read the map, find the buck, hang your stand and make the shot. 300 situations on 60 maps, in any weather.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Whitetail trainer">
-<meta property="og:description" content="Read the map, find the buck, hang your stand and make the shot. A 3D whitetail trainer.">
+<meta property="og:description" content="Read the map, find the buck, hang your stand and make the shot. 300 situations on 60 maps, in any weather.">
 <meta property="og:url" content="https://josephdalsey-wq.github.io/word-app/buck/">
 <meta property="og:image" content="https://josephdalsey-wq.github.io/word-app/buck/og-image.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -84,8 +84,11 @@ button:disabled{opacity:.45;cursor:default}
 #hunt .why svg{width:22px;height:22px}#hunt .why b{display:block;font-weight:600}#hunt .why span{color:var(--dim);font-size:15px}
 #hunt .pts{color:var(--c)}
 #hunt #h-maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#hunt #h-lay{flex-wrap:nowrap;gap:5px}#hunt #h-lay button{padding:6px 4px;min-height:42px}
+#hunt select{min-height:44px;width:100%;background:var(--lift);border:1px solid var(--line);border-radius:8px;padding:6px 8px}#hunt #h-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#hunt .plain{border:0;background:none;padding:0 4px;min-height:32px;text-decoration:underline}
+#hunt #h-sits{display:grid;gap:8px}#hunt #h-sits button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;padding:10px 13px}#hunt #h-sits b{font:600 18px/1.2 var(--head)}#hunt #h-sits em{font-style:normal;color:var(--dim);font-size:15px}#hunt #h-sits span:not(.stars){grid-column:1/-1;color:var(--dim);font-weight:400;font-size:15px;line-height:1.35}
+#hunt details .why{margin-top:12px}#hunt details#h-today{display:block}
 #hunt #h-maps h3{grid-column:1/-1;margin-top:6px}
-#hunt #h-maps button{padding:0 0 9px;overflow:hidden;text-align:left;display:grid;gap:7px;align-content:start}#hunt #h-maps button[aria-pressed=true]{outline:2px solid var(--hot)}#hunt #h-maps canvas{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}#hunt #h-maps span{padding:0 10px;font-family:var(--head);font-weight:600;font-size:17px;line-height:1.15}#hunt #h-maps small{padding:0 10px;margin-top:-3px}
+#hunt #h-maps button{padding:0 0 9px;overflow:hidden;text-align:left;display:grid;gap:7px;align-content:start}#hunt #h-maps button[aria-pressed=true]{outline:2px solid var(--hot)}#hunt #h-maps button[aria-pressed=true] small{color:#5a4c3f}#hunt #h-maps canvas{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}#hunt #h-maps span{padding:0 10px;font-family:var(--head);font-weight:600;font-size:17px;line-height:1.15}#hunt #h-maps small{padding:0 10px;margin-top:-3px}
 #hunt .stars{letter-spacing:2px;color:var(--warn)}#hunt .stars i{font-style:normal;color:var(--line)}
 #hunt #h-dialrow{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center}#hunt #h-dial{width:132px;height:132px;cursor:pointer;touch-action:none;border-radius:50%}
 #hunt label.r{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-weight:500}#hunt label.r output{font-family:var(--head);font-weight:600}#hunt label.r input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--hot);margin:0}
@@ -239,6 +242,7 @@ button:disabled{opacity:.45;cursor:default}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="woods.js"></script>
+<script src="sits.js"></script>
 <script src="anatomy.js"></script>
 <script src="hunt.js"></script>
 <script src="shot.js"></script>

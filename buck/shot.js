@@ -56,7 +56,7 @@ const cam = new THREE.PerspectiveCamera(20, 1, 20, 12000), T0 = new THREE.Vector
 const sun = new THREE.DirectionalLight(0xffdcae, 1.75); sun.position.set(260, 430, 330); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .8;
 Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 100, far: 1000 });
 const fill = new THREE.DirectionalLight(0xc4d4ee, .5); fill.position.set(-200, 260, -340);
-scene.add(sun, fill, new THREE.HemisphereLight(0xdfe6ee, 0x6a5540, .62));
+const hemi = new THREE.HemisphereLight(0xdfe6ee, 0x6a5540, .62); scene.add(sun, fill, hemi); let grass = null;
 
 function noiseTex(size, base, spots, rep) {
   const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, size, size);
@@ -70,8 +70,22 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .25, .62, .12, .6, 1, .4]), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
   const N = 15000, m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), N), o = new THREE.Object3D(), c = new THREE.Color();
   for (let i = 0; i < N; i++) { const r = Math.sqrt(Math.random()) * 900, a = Math.random() * 6.283, h = rnd(3, 10) * (r > 170 ? 1.7 : 1); o.position.set(16 + r * Math.cos(a), 0, r * Math.sin(a)); o.rotation.y = Math.random() * 6.3; o.scale.set(rnd(.4, .9), h, h * .8); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(pick(['#a88d55', '#b89c62', '#8d7746', '#c4a970', '#806d40']))); }
-  scene.add(m);
+  scene.add(grass = m);
 }
+// weather: light, haze, snow on the ground, and rain or snow in the air
+const SKYS = { clear: [0xcfc6b5, 1.75, .62], cloud: [0xbebfbb, .95, .95], rain: [0xa6abab, .75, .95], storm: [0x8d9396, .6, .9], snow: [0xd6dadd, .95, 1], fog: [0xd3d4d0, .7, 1.05] }, FN = 700; let snowTex = null, bareTex = ground.material.map, wx = null, haze = '';
+const drops = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2f6fa, transparent: true, opacity: .42, depthWrite: false, toneMapped: false, fog: false })), flakes = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 3.4, sizeAttenuation: false, transparent: true, opacity: .92, depthWrite: false, toneMapped: false, fog: false })), fall = Array.from({ length: FN }, () => [Math.random(), Math.random(), Math.random(), Math.random() * 6.3]);
+drops.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FN * 6), 3)); flakes.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FN * 3), 3)); for (const o of [drops, flakes]) { o.frustumCulled = false; o.visible = false; scene.add(o); }
+function setWx(w) {
+  w = w || {}; const key = (w.sky || 'clear') + (w.snow || 0); if (key === wx) return; wx = key; const [bg, a, b] = SKYS[w.sky || 'clear'], deep = w.snow || 0; scene.background.set(bg); scene.fog.color.set(bg); haze = { fog: 'fog', rain: 'wet', storm: 'wet', snow: 'wet' }[w.sky] || ''; sun.intensity = a; hemi.intensity = b; $('stage').style.background = '#' + bg.toString(16).padStart(6, '0');
+  if (deep && !snowTex) snowTex = noiseTex(1024, '#e4e9ee', [[900, ['#d3dae2', '#eef2f6', '#dbe1e8'], 26, 9], [420, ['#a08f6c', '#8a7a5a'], 5, 2]], [138, 138]); ground.material.map = deep > 1 ? snowTex : bareTex; ground.material.needsUpdate = true; grass.scale.y = deep ? Math.max(.25, 1 - deep / 9) : 1; grass.count = deep ? Math.round(15000 * Math.max(.12, 1 - deep / 8)) : 15000; drops.visible = !calm && (w.sky === 'rain' || w.sky === 'storm'); flakes.visible = !calm && w.sky === 'snow'; drops.geometry.setDrawRange(0, w.sky === 'storm' ? FN * 2 : FN); dirty = true;
+}
+function airfall(dt) {                                                    // fills the space between you and the deer
+  const rain = drops.visible, p = (rain ? drops : flakes).geometry.attributes.position, e = cam.position, d = new THREE.Vector3().subVectors(T0, e), L = Math.min(d.length() * 1.1, 2600); d.normalize(); const half = Math.tan(cam.fov * RAD / 2) * 1.25, asp = Math.max(cam.aspect, 1), r = new THREE.Vector3(d.z, 0, -d.x).normalize(), u = new THREE.Vector3().crossVectors(r, d).negate();
+  fall.forEach((f, i) => { f[1] += dt * (rain ? 1.7 : .11) * (u.y < 0 ? 1 : -1); if (!rain) f[0] += Math.sin(f[3] += dt) * .0007; for (const q of [0, 1]) f[q] -= Math.floor(f[q]); const t = L * (.12 + .88 * Math.sqrt(f[2])), a = (f[0] - .5) * 2 * half * asp * t, b = (f[1] - .5) * 2 * half * t, x = e.x + d.x * t + r.x * a + u.x * b, y = e.y + d.y * t + r.y * a + u.y * b, z = e.z + d.z * t + r.z * a + u.z * b; if (rain) { const l = half * t * .07; p.array.set([x, y, z, x + l * .12, y + l, z], i * 6); } else p.array.set([x, Math.max(y, 1), z], i * 3); }); p.needsUpdate = true;
+}
+const randomWx = () => { const q = Math.random(); return q < .4 ? { sky: 'clear' } : q < .56 ? { sky: 'cloud' } : q < .7 ? { sky: 'rain' } : q < .76 ? { sky: 'storm' } : q < .86 ? { sky: 'snow', snow: pick([3, 8]) } : q < .94 ? { sky: 'clear', snow: pick([4, 9]) } : { sky: 'fog' }; };
+const WXT = { rain: ', rain', storm: ', heavy rain', snow: ', snowing', fog: ', fog' };
 // tree trunks; any that would stand between you and the deer are left out of the picture
 const trees = []; let trunks;
 {
@@ -192,7 +206,7 @@ let W = 1, H = 1;
 function aim(c = cam, st = C) {
   c.position.copy(posOf(st)); c.lookAt(T0); c.aspect = W / H;
   const tall = 215, wide = W < 520 ? 205 : 235, need = Math.max(tall, wide / c.aspect);
-  c.fov = 2 * Math.atan(need / 2 / c.position.distanceTo(T0)) / RAD / (S.zoom * C.z); c.near = Math.max(20, st.d * .15); c.far = st.d + 14000; if (c === cam) { scene.fog.near = Math.max(1400, st.d + 500); scene.fog.far = st.d + 5400; } c.updateProjectionMatrix(); c.updateMatrixWorld();
+  c.fov = 2 * Math.atan(need / 2 / c.position.distanceTo(T0)) / RAD / (S.zoom * C.z); c.near = Math.max(20, st.d * .15); c.far = st.d + 14000; if (c === cam) { scene.fog.near = haze === 'fog' ? st.d * .35 : Math.max(1400, st.d + 500) - (haze ? 800 : 0); scene.fog.far = haze === 'fog' ? st.d * 2.5 : st.d + (haze ? 3300 : 5400); } c.updateProjectionMatrix(); c.updateMatrixWorld();
   if (c === cam) { const lift = W < 860 ? .035 : 0; c.setViewOffset(W, H, 0, -H * lift, W, H); }
 }
 
@@ -249,6 +263,7 @@ function advice(z) {
   return ['Good shot', 'good', S.tree ? 'Broadside. Just behind the front leg, a little higher than from the ground.' : 'Broadside. Just behind the front leg, below the middle of the chest.'];
 }
 const good = az => { const [, c] = advice({ margin: 9 }); return c !== 'bad'; };
+const goodAt = az => { const k = S.az; S.az = wrap(az); const g = good(); S.az = k; return g; };
 function rate() {
   const z = zoneInfo; if (S.mode !== 'explore') return;
   const [t, c, b] = advice(z); $('rate').style.setProperty('--c', z ? css[c] : 'var(--dim)');
@@ -262,15 +277,16 @@ function pathRows(sh) {
   const total = Math.max(r.depth, 1), rows = Object.keys(r.len).filter(k => r.len[k] >= .5).sort((a, b) => r.first[a] - r.first[b]);
   return rows.map(k => `<li style="--k:${PART[k][1]};--l:${(r.first[k] / total * 100).toFixed(1)}%;--w:${clamp(r.len[k] / total * 100, 1, 100 - r.first[k] / total * 100).toFixed(1)}%"><span>${PART[k][0]}</span><i></i><b>${(r.len[k] / IN).toFixed(1)} in</b></li>`).join('');
 }
-function showReport(sh, { mine, next, extra } = {}) {
+function showReport(sh, { mine, next, extra, lucky } = {}) {
   const h = hit(sh.j.key), r = sh.r; $('report').hidden = false; $('report').style.setProperty('--c', css[h.c]);
   $('mine').hidden = !mine; $('mine').textContent = mine || '';
   $('rTitle').textContent = `${h.t}. ${h.fatal}.`;
   const also = []; if (['heart', 'double', 'artery'].includes(sh.j.key)) { if (sh.j.liver) also.push('liver'); if (sh.j.gut) also.push('stomach'); }
-  $('rBody').textContent = h.b + (also.length ? ` It also cut the ${also.join(' and ')}.` : '');
+  $('rBody').textContent = (lucky ? 'It worked this time, but it was a shot to pass on. A few inches off and you lose him.' : h.b) + (also.length ? ` It also cut the ${also.join(' and ')}.` : '');
   $('path').innerHTML = pathRows(sh);
   const facts = []; if (extra) facts.push(...extra);
   if (r) facts.push([S.gun ? 'Bullet' : 'Arrow', r.exited ? `Passed through ${(r.depth / IN).toFixed(0)} inches of deer.` : r.stop === 'depth' ? `Ran out of drive after ${(r.depth / IN).toFixed(0)} inches.` : `Stopped by the ${(PART[r.stop] || ['bone'])[0].toLowerCase()} after ${(r.depth / IN).toFixed(0)} inches.`]);
+  const w = S.mode === 'hunt' ? hunting.day : S.mode === 'explore' ? null : G[S.mode].cur && G[S.mode].cur.wx; if (w && r && (w.sky === 'rain' || w.sky === 'storm')) facts.push(['Rain', 'It is washing the blood away. Mark the last place you saw him before you climb down.']); else if (w && r && (w.snow || w.sky === 'snow')) facts.push(['Snow', w.sky === 'snow' ? 'Blood shows up well, but fresh snow can cover it. Mark where he was standing.' : 'Blood and tracks are easy to follow on it.']);
   facts.push(['What you would see', S.gun ? h.sign.replace('Clean arrow, no', 'No').replace(' on the arrow', '') : h.sign], ['Wait before tracking', h.wait]);
   $('rFacts').innerHTML = facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   $('next').hidden = !next; $('clear').hidden = S.mode !== 'explore';
@@ -302,7 +318,7 @@ function nextYd() {
 }
 function randomSetup(which, hard) {
   const tree = which === 'both' || which === 'read' ? Math.random() < .5 : which === 'tree', side = pick([1, -1]), a = Math.random() < hard ? pick(which === 'read' ? [rnd(34, 66)] : [rnd(2, 18), rnd(28, 66), rnd(28, 66), rnd(162, 178)]) : pick([rnd(76, 106), rnd(112, 146)]);
-  return { az: wrap(a * side), tree, ht: Math.round(rnd(12, 24)), yd: which === 'read' ? 0 : nextYd() };
+  return { wx: randomWx(), az: wrap(a * side), tree, ht: Math.round(rnd(9, 28)), yd: which === 'read' ? 0 : nextYd() };
 }
 function startRound(keep) {
   if (S.mode === 'hunt') return huntRound();
@@ -310,10 +326,10 @@ function startRound(keep) {
   if (g.n >= ROUNDS) return finish();
   if (S.mode === 'shoot') {
     if (!keep || !g.cur) { g.cur = randomSetup($('gsetup').value, .36); g.phase = 'aim'; }
-    Object.assign(S, g.cur); $('shootBox').hidden = false; $('readBox').hidden = true; $('release').disabled = true;
+    setWx(g.cur.wx); Object.assign(S, g.cur); $('shootBox').hidden = false; $('readBox').hidden = true; $('release').disabled = true;
   } else {
     if (!keep || !g.cur) g.cur = makeRead();
-    g.phase = 'ask'; Object.assign(S, g.cur.set); setShot(g.cur.o, g.cur.d); $('readBox').hidden = false; $('shootBox').hidden = true; $('check').disabled = true; $('check').hidden = false;
+    g.phase = 'ask'; setWx(g.cur.wx); Object.assign(S, g.cur.set); setShot(g.cur.o, g.cur.d); $('readBox').hidden = false; $('shootBox').hidden = true; $('check').disabled = true; $('check').hidden = false;
     for (const b of document.querySelectorAll('.opts button')) { b.className = ''; b.disabled = false; b.setAttribute('aria-pressed', false); }
   }
   Object.assign(C, shooterCam()); tween = null; C.z = sizeAt(); needZone(true); sync();
@@ -323,16 +339,16 @@ function makeRead() {                                                     // cho
   for (let i = 0; i < 900; i++) {
     const set = { ...randomSetup('read', .25), yd }, keep = { ...S }; Object.assign(S, set); const e = posOf(shooterCam()); Object.assign(S, keep);
     const p = new THREE.Vector3(rnd(-38, 50), rnd(48, 97), rnd(-9, 9)), d = p.sub(e).normalize(), o = [e.x, e.y, e.z], v = [d.x, d.y, d.z], q = judge(trace(o, v, true, weapon()));
-    if (q.key !== want && i < 899) continue; const k = judge(trace(o, v, false, weapon())).key; last = { set, o, d: v, key: k }; if (k === want) return last;
+    if (q.key !== want && i < 899) continue; const k = judge(trace(o, v, false, weapon())).key; last = { wx: set.wx, set, o, d: v, key: k }; if (k === want) return last;
   }
   return last.key in HITS && Q1.some(q => q[0] === last.key) ? last : makeRead();
 }
 function fire() {
   const g = G[S.mode], hunt = S.mode === 'hunt'; if (g.phase !== 'aim' || !pin) return; const ray = rayAt(pin.x, pin.y); setShot(ray.o, ray.d); const k = shot.j.key, lv = shot.j.level, ok = good(S.az);
   let p = ['heart', 'double'].includes(k) ? (ok ? 10 : 5) : lv === 4 ? 4 : lv === 3 ? 3 : lv === 2 ? 1 : 0;
-  if (hunt) { g.key = k; p = g.got = ['heart', 'double'].includes(k) ? 3 : lv === 4 ? 2 : lv >= 2 ? 1 : 0; } else score(p, ['heart', 'double', 'artery', ...(S.gun ? ['spine'] : [])].includes(k) ? 'good' : k === 'miss' ? 'miss' : 'bad');
+  if (hunt) { g.key = k; p = g.got = ['heart', 'double'].includes(k) ? (ok ? 3 : 1) : lv === 4 ? (ok ? 2 : 1) : lv >= 2 ? 1 : 0; } else score(p, ['heart', 'double', 'artery', ...(S.gun ? ['spine'] : [])].includes(k) ? 'good' : k === 'miss' ? 'miss' : 'bad');
   g.phase = 'done'; pin = null; reveal();
-  whenZone(() => { const m = missBy(shot), a = advice(zoneInfo); showReport(shot, { next: true, mine: hunt ? `${p} of 3 points` : `+${p} points`, extra: [['The shot', `${angleName(S.az)}, ${ok ? 'one you can take.' : 'one to pass on. ' + a[2].replace(/^(Quartering|Head|Straight)[^.]*\. /, '')}`], ...(m && ok ? [['Your aim', m]] : [])] }); $('panel').scrollTop = 0; });
+  whenZone(() => { const m = missBy(shot), a = advice(zoneInfo); showReport(shot, { next: true, lucky: !ok && lv === 4, mine: hunt ? `${p} of 3 points` : `+${p} points`, extra: [['The shot', `${angleName(S.az)}, ${ok ? 'one you can take.' : 'one to pass on. ' + a[2].replace(/^(Quartering|Head|Straight)[^.]*\. /, '')}`], ...(m && ok ? [['Your aim', m]] : [])] }); $('panel').scrollTop = 0; });
 }
 function passShot() {
   if (S.mode === 'hunt') return huntWait();
@@ -351,12 +367,12 @@ function score(p, c) { const g = G[S.mode]; g.pts += p; g.n++; g.log.push(c); }
 let hunting = null, hadGun = false;
 function hunt(req) { hunting = req; if (S.mode !== 'hunt') hadGun = S.gun; S.gun = false; G.hunt = { ...newGame(), stop: 0, phase: 'aim' }; mode('hunt', S.mode === 'hunt'); }
 function huntRound(slide) {
-  const g = G.hunt, q = hunting.stops[g.stop]; S.zoom = 1; S.free = false; clearShot(); pin = null; for (const i of ['report', 'endBox', 'readBox']) $(i).hidden = true; $('shootBox').hidden = false; $('release').disabled = true; setX(0); $('panel').scrollTop = 0;
+  const g = G.hunt, q = hunting.stops[g.stop]; S.zoom = 1; S.free = false; clearShot(); pin = null; for (const i of ['report', 'endBox', 'readBox']) $(i).hidden = true; $('shootBox').hidden = false; $('release').disabled = true; setX(0); $('panel').scrollTop = 0; setWx(hunting.day);
   Object.assign(S, { az: wrap(q.az), yd: q.yd, tree: hunting.tree, ht: hunting.ht }); g.phase = 'aim'; if (slide) go(shooterCam(), 1100); else { Object.assign(C, shooterCam()); tween = null; } C.z = sizeAt(); needZone(true); sync();
 }
 function huntWait() {
   const g = G.hunt; if (g.phase !== 'aim') return; if (g.stop < hunting.stops.length - 1) { g.stop++; return huntRound(true); }
-  g.phase = 'done'; g.got = 0; g.key = 'gone'; pin = null; $('shootBox').hidden = true; $('report').hidden = false; $('report').style.setProperty('--c', css.warn); $('mine').hidden = false; $('mine').textContent = '0 of 3 points'; $('rTitle').textContent = 'He walked out of range.'; $('rBody').textContent = 'You had him in range and never drew. When he turns broadside or quarters away, that is your moment.'; $('path').innerHTML = $('rFacts').innerHTML = ''; $('next').hidden = false; $('clear').hidden = true; sync();
+  const none = !hunting.stops.some(q => goodAt(q.az)); g.phase = 'done'; g.got = none ? 3 : 0; g.key = 'gone'; pin = null; $('shootBox').hidden = true; $('report').hidden = false; $('report').style.setProperty('--c', css[none ? 'good' : 'warn']); $('mine').hidden = false; $('mine').textContent = `${g.got} of 3 points`; $('rTitle').textContent = none ? 'Right call.' : 'He walked out of range.'; $('rBody').textContent = none ? 'He never gave you a good angle, so you let him go. He will be back, and a wounded deer would not.' : 'You had him in range and never drew. When he turns broadside or quarters away, that is your moment.'; $('path').innerHTML = $('rFacts').innerHTML = ''; $('next').hidden = false; $('clear').hidden = true; sync();
 }
 const whenZone = f => { if (zoneInfo) f(); else pendingReport = f; };
 function reveal() { $('shootBox').hidden = true; S.free = true; track.visible = !!shot && !!shot.r; setX(.82, 700); const c = shooterCam(); go({ az: c.az + (Math.cos(c.az * RAD) * Math.sin(c.az * RAD) > 0 ? 16 : -16), el: Math.max(c.el, 9) + 5, d: c.d }, 900); sync(); }
@@ -398,12 +414,14 @@ const zoneOn = () => !!zoneInfo && (S.mode === 'explore' ? S.zone : G[S.mode].ph
 
 // ------------------------------------------------------------------ frame loop, only draws when something changed
 let slow = 0, lastDraw = 0;
+let lastFall = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!ready || !live) return;
   if (tween) { const k = clamp((now - tween.t0) / tween.ms, 0, 1), e = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; for (const q of ['az', 'el', 'd']) C[q] = tween.from[q] + (tween.to[q] - tween.from[q]) * e; if (k === 1) tween = null; dirty = true; }
   if (xt) { const k = clamp((now - xt.t0) / xt.ms, 0, 1); uX.value = xt.a + (xt.b - xt.a) * k; if (k === 1) xt = null; applyLook(); }
   { const z = sizeAt(); if (C.z !== z) { C.z = calm || Math.abs(z - C.z) < .004 ? z : C.z + (z - C.z) * .14; dirty = true; } }
   if (job) stepZone(), dirty = true;
+  if ((drops.visible || flakes.visible) && now - lastFall > 32) { airfall(Math.min((now - lastFall) / 1000, .1)); lastFall = now; dirty = true; }
   if (!dirty) { lastDraw = 0; return; } dirty = false;
   aim(); placeTrees(); dots.visible = zoneOn(); R.render(scene, cam); drawTags();
   if (lastDraw && shells.visible && !job) { slow = now - lastDraw > 55 ? slow + 1 : 0; if (slow > 12) { furOK = false; applyLook(); } } lastDraw = now;
@@ -456,7 +474,7 @@ function sync() {
   const ex = S.mode === 'explore', g = G[S.mode], hu = S.mode === 'hunt';
   $('setBox').hidden = $('lookBox').hidden = !ex; $('gameHead').hidden = ex || hu; $('setupRow').hidden = $('weapon').hidden = hu; $('panel').className = ex ? '' : 'game';
   const setupText = `${S.gun && W >= 520 ? 'Firearm. ' : ''}${S.tree ? `${W < 520 ? 'Stand' : 'Tree stand,'} ${Math.round(S.ht)} ft` : W < 520 ? 'Blind' : 'Ground blind'}, ${S.yd} yd`;
-  $('setup').textContent = ex ? `${W < 520 ? '' : angleName(S.az) + '. '}${setupText}` : g.phase === 'end' ? 'Round over' : setupText;
+  $('setup').textContent = ex ? `${W < 520 ? '' : angleName(S.az) + '. '}${setupText}` : g.phase === 'end' ? 'Round over' : setupText + (WXT[((S.mode === 'hunt' ? hunting.day : g.cur && g.cur.wx) || {}).sky] || '');
   $('vShoot').setAttribute('aria-pressed', !S.free); $('vFree').setAttribute('aria-pressed', S.free); $('vShoot').hidden = $('vFree').hidden = !ex && locked();
   canvas.classList.toggle('aim', !ex && locked());
   if (!ex) { $('round').textContent = g.phase === 'end' ? 'Round over' : `Deer ${Math.min(g.phase === 'done' ? g.n : g.n + 1, ROUNDS)} of ${ROUNDS}`; $('pts').textContent = g.pts; $('pips').innerHTML = Array.from({ length: ROUNDS }, (_, i) => `<i style="background:${g.log[i] ? css[{ good: 'good', miss: 'warn', bad: 'bad' }[g.log[i]]] : 'var(--line)'}"></i>`).join(''); $('next').textContent = hu ? 'Back to the map' : g.n >= ROUNDS ? 'See your score' : 'Next deer'; }
@@ -506,7 +524,7 @@ function mode(m, first) {
   if (m === S.mode && !first) return; if (S.mode === 'explore' && !first) keepEx = { az: S.az, tree: S.tree, ht: S.ht, yd: S.yd };
   S.mode = m; S.zoom = 1; S.free = false; clearShot(); pin = null; pendingReport = null; for (const i of ['report', 'shootBox', 'readBox', 'endBox']) $(i).hidden = true; $('panel').scrollTop = 0;
   if (m !== 'hunt' && hadGun) { S.gun = true; hadGun = false; }
-  if (m === 'explore') { Object.assign(S, keepEx); S.yd = Math.min(S.yd, maxYd()); setX(S.xray / 100); Object.assign(C, shooterCam()); tween = null; needZone(); sync(); }
+  if (m === 'explore') { setWx(); Object.assign(S, keepEx); S.yd = Math.min(S.yd, maxYd()); setX(S.xray / 100); Object.assign(C, shooterCam()); tween = null; needZone(); sync(); }
   else { if (!G[m]) G[m] = newGame(); if (m === 'hunt') huntRound(); else startRound(G[m].phase === 'aim' || G[m].phase === 'ask'); }
 }
 
